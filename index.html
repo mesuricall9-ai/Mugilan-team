@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroShield | Air Quality Prediction & Monitoring</title>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Alert Overlay Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-wind animate-pulse-wind"></i>
+                </div>
+                <div class="brand-name">
+                    <h1>AeroShield</h1>
+                    <span>By Mugilan's Team</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-target="dashboard" id="btn-nav-dashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button class="nav-item" data-target="analytics" id="btn-nav-analytics">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Analytics & Trends</span>
+                </button>
+                <button class="nav-item" data-target="predictor" id="btn-nav-predictor">
+                    <i class="fa-solid fa-brain"></i>
+                    <span>AI Forecast Engine</span>
+                </button>
+                <button class="nav-item" data-target="map-view" id="btn-nav-map">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <span>Interactive Map</span>
+                </button>
+                <button class="nav-item" data-target="health" id="btn-nav-health">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                    <span>Health Advisory</span>
+                </button>
+                <button class="nav-item" data-target="settings" id="btn-nav-settings">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Control Panel</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-status-card">
+                    <div class="status-indicator-dot online"></div>
+                    <div class="status-info">
+                        <p class="status-user">Mugilan's Team</p>
+                        <p class="status-text">Developed & Calibrated</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Body Wrapper -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button class="menu-toggle-btn" id="sidebar-toggle" aria-label="Toggle Menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="search-bar-wrapper">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" placeholder="Search cities, stations, or locations..." id="search-input">
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <!-- Notification Bell -->
+                    <div class="header-action-wrapper">
+                        <button class="header-action-btn" id="btn-notifications" aria-label="Alerts">
+                            <i class="fa-solid fa-bell"></i>
+                            <span class="badge" id="alert-badge">2</span>
+                        </button>
+                        <div class="dropdown-panel notifications-dropdown" id="dropdown-notifications">
+                            <div class="dropdown-header">
+                                <h3>Alert Notifications</h3>
+                                <button class="btn-clear-alerts" id="btn-clear-alerts">Dismiss All</button>
+                            </div>
+                            <div class="dropdown-content" id="notification-list">
+                                <!-- Dynamic notifications load here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Current Time & Date -->
+                    <div class="header-datetime" id="header-clock">
+                        <span class="time">00:00:00 AM</span>
+                        <span class="date">July 14, 2026</span>
+                    </div>
+
+                    <!-- Theme Toggle -->
+                    <button class="theme-toggle-btn" id="theme-toggle" aria-label="Toggle Theme">
+                        <i class="fa-solid fa-moon theme-icon-dark"></i>
+                        <i class="fa-solid fa-sun theme-icon-light"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Notification Banner for High AQI warnings -->
+            <div class="alert-banner hidden" id="critical-alert-banner">
+                <div class="banner-content">
+                    <i class="fa-solid fa-triangle-exclamation animate-bounce"></i>
+                    <span><strong>High Pollution Warning:</strong> AQI exceeded <span id="banner-aqi-value">150</span> at <span id="banner-station-name">Downtown Station</span>. Sensitive groups should wear masks.</span>
+                </div>
+                <button class="btn-close-banner" id="btn-close-banner">&times;</button>
+            </div>
+
+            <!-- Dashboard Panels Container -->
+            <div class="panels-container">
+                
+                <!-- PANEL: DASHBOARD -->
+                <section class="panel active" id="panel-dashboard">
+                    <div class="dashboard-grid">
+                        
+                        <!-- Col 1: Large AQI Display -->
+                        <div class="card card-hero-aqi glass">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h2 class="card-title">Live Air Quality Status</h2>
+                                    <span class="sub-title" id="dashboard-station-title">Overall City Average</span>
+                                </div>
+                                <span class="badge-live-pulse"><span class="pulse-dot"></span>LIVE FEED</span>
+                            </div>
+                            <div class="aqi-display-wrapper">
+                                <div class="aqi-gauge-container">
+                                    <svg class="aqi-gauge-svg" viewBox="0 0 200 200">
+                                        <!-- Background circle track -->
+                                        <circle class="gauge-track" cx="100" cy="100" r="85"></circle>
+                                        <!-- Animated progress circle -->
+                                        <circle class="gauge-progress" id="gauge-progress-circle" cx="100" cy="100" r="85" style="stroke-dasharray: 534; stroke-dashoffset: 534;"></circle>
+                                    </svg>
+                                    <div class="aqi-gauge-center">
+                                        <span class="aqi-label">AQI</span>
+                                        <span class="aqi-value" id="dashboard-aqi-value">84</span>
+                                        <span class="aqi-category-badge" id="dashboard-aqi-badge">Moderate</span>
+                                    </div>
+                                </div>
+                                <div class="aqi-status-text">
+                                    <h3 id="dashboard-aqi-status-header">Air quality is acceptable.</h3>
+                                    <p id="dashboard-aqi-status-desc">However, for some pollutants there may be a moderate health concern for a very small number of individuals who are unusually sensitive to air pollution.</p>
+                                    <div class="dominant-pollutant-pill">
+                                        <span>Dominant Pollutant:</span> <strong id="dominant-pollutant-name">PM2.5</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="aqi-quick-meta">
+                                <div class="meta-item">
+                                    <span class="meta-label">Primary Source</span>
+                                    <span class="meta-val" id="aqi-meta-source"><i class="fa-solid fa-car"></i> Vehicle Emissions</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span class="meta-label">Ventilation Index</span>
+                                    <span class="meta-val" id="aqi-meta-ventilation"><i class="fa-solid fa-wind"></i> Moderate (6.4 km/h)</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span class="meta-label">24h Peak AQI</span>
+                                    <span class="meta-val" id="aqi-meta-peak">112</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Col 2: Weather Info -->
+                        <div class="card card-weather glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Environmental Context</h2>
+                                <span class="sub-title">Meteorology influences dispersion</span>
+                            </div>
+                            <div class="weather-display-row">
+                                <div class="weather-temp-block">
+                                    <div class="weather-icon-large" id="weather-main-icon">
+                                        <i class="fa-solid fa-cloud-sun"></i>
+                                    </div>
+                                    <div class="temp-val-group">
+                                        <span class="temp-number" id="weather-temp">28</span>
+                                        <span class="temp-unit">&deg;C</span>
+                                    </div>
+                                    <span class="weather-desc" id="weather-condition-text">Partly Cloudy</span>
+                                </div>
+
+                                <div class="weather-grid">
+                                    <div class="weather-mini-item">
+                                        <div class="w-icon"><i class="fa-solid fa-droplet"></i></div>
+                                        <div class="w-info">
+                                            <span class="w-label">Humidity</span>
+                                            <span class="w-val" id="weather-humidity">64%</span>
+                                        </div>
+                                    </div>
+                                    <div class="weather-mini-item">
+                                        <div class="w-icon"><i class="fa-solid fa-wind"></i></div>
+                                        <div class="w-info">
+                                            <span class="w-label">Wind Speed</span>
+                                            <span class="w-val" id="weather-wind">8.2 km/h</span>
+                                        </div>
+                                    </div>
+                                    <div class="weather-mini-item">
+                                        <div class="w-icon"><i class="fa-solid fa-compass"></i></div>
+                                        <div class="w-info">
+                                            <span class="w-label">Wind Dir.</span>
+                                            <span class="w-val" id="weather-wind-dir">NE (45&deg;)</span>
+                                        </div>
+                                    </div>
+                                    <div class="weather-mini-item">
+                                        <div class="w-icon"><i class="fa-solid fa-gauge-high"></i></div>
+                                        <div class="w-info">
+                                            <span class="w-label">Pressure</span>
+                                            <span class="w-val" id="weather-pressure">1011 hPa</span>
+                                        </div>
+                                    </div>
+                                    <div class="weather-mini-item">
+                                        <div class="w-icon"><i class="fa-solid fa-eye"></i></div>
+                                        <div class="w-info">
+                                            <span class="w-label">Visibility</span>
+                                            <span class="w-val" id="weather-visibility">9.5 km</span>
+                                        </div>
+                                    </div>
+                                    <div class="weather-mini-item">
+                                        <div class="w-icon"><i class="fa-solid fa-umbrella"></i></div>
+                                        <div class="w-info">
+                                            <span class="w-label">Rain Chance</span>
+                                            <span class="w-val" id="weather-rain-chance">15%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Full Width Grid: Pollutants breakdown -->
+                        <div class="card card-pollutants glass card-fullwidth">
+                            <div class="card-header">
+                                <h2 class="card-title">Pollutants Breakdown</h2>
+                                <span class="sub-title">Individual concentration levels compared to WHO Guideline standards</span>
+                            </div>
+                            <div class="pollutants-container-grid">
+                                <!-- PM2.5 Card -->
+                                <div class="pollutant-pill-card good" data-pollutant="pm2_5">
+                                    <div class="p-top">
+                                        <span class="p-name">PM<sub>2.5</sub></span>
+                                        <span class="p-category" id="pm2_5-status">Good</span>
+                                    </div>
+                                    <div class="p-mid">
+                                        <span class="p-val" id="pm2_5-value">12.5</span>
+                                        <span class="p-unit">&micro;g/m&sup3;</span>
+                                    </div>
+                                    <div class="p-bar-wrapper">
+                                        <div class="p-bar-fill" id="pm2_5-bar" style="width: 25%"></div>
+                                    </div>
+                                    <div class="p-bottom">
+                                        <span class="p-who-cap">WHO 24h limit: 15 &micro;g/m&sup3;</span>
+                                        <span class="p-who-pct" id="pm2_5-who-pct">83%</span>
+                                    </div>
+                                </div>
+
+                                <!-- PM10 Card -->
+                                <div class="pollutant-pill-card moderate" data-pollutant="pm10">
+                                    <div class="p-top">
+                                        <span class="p-name">PM<sub>10</sub></span>
+                                        <span class="p-category" id="pm10-status">Moderate</span>
+                                    </div>
+                                    <div class="p-mid">
+                                        <span class="p-val" id="pm10-value">54.2</span>
+                                        <span class="p-unit">&micro;g/m&sup3;</span>
+                                    </div>
+                                    <div class="p-bar-wrapper">
+                                        <div class="p-bar-fill" id="pm10-bar" style="width: 48%"></div>
+                                    </div>
+                                    <div class="p-bottom">
+                                        <span class="p-who-cap">WHO 24h limit: 45 &micro;g/m&sup3;</span>
+                                        <span class="p-who-pct" id="pm10-who-pct">120%</span>
+                                    </div>
+                                </div>
+
+                                <!-- NO2 Card -->
+                                <div class="pollutant-pill-card good" data-pollutant="no2">
+                                    <div class="p-top">
+                                        <span class="p-name">NO<sub>2</sub></span>
+                                        <span class="p-category" id="no2-status">Good</span>
+                                    </div>
+                                    <div class="p-mid">
+                                        <span class="p-val" id="no2-value">18.1</span>
+                                        <span class="p-unit">&micro;g/m&sup3;</span>
+                                    </div>
+                                    <div class="p-bar-wrapper">
+                                        <div class="p-bar-fill" id="no2-bar" style="width: 15%"></div>
+                                    </div>
+                                    <div class="p-bottom">
+                                        <span class="p-who-cap">WHO 24h limit: 25 &micro;g/m&sup3;</span>
+                                        <span class="p-who-pct" id="no2-who-pct">72%</span>
+                                    </div>
+                                </div>
+
+                                <!-- O3 Card -->
+                                <div class="pollutant-pill-card good" data-pollutant="o3">
+                                    <div class="p-top">
+                                        <span class="p-name">O<sub>3</sub></span>
+                                        <span class="p-category" id="o3-status">Good</span>
+                                    </div>
+                                    <div class="p-mid">
+                                        <span class="p-val" id="o3-value">42.8</span>
+                                        <span class="p-unit">&micro;g/m&sup3;</span>
+                                    </div>
+                                    <div class="p-bar-wrapper">
+                                        <div class="p-bar-fill" id="o3-bar" style="width: 32%"></div>
+                                    </div>
+                                    <div class="p-bottom">
+                                        <span class="p-who-cap">WHO 8h limit: 100 &micro;g/m&sup3;</span>
+                                        <span class="p-who-pct" id="o3-who-pct">43%</span>
+                                    </div>
+                                </div>
+
+                                <!-- CO Card -->
+                                <div class="pollutant-pill-card good" data-pollutant="co">
+                                    <div class="p-top">
+                                        <span class="p-name">CO</span>
+                                        <span class="p-category" id="co-status">Good</span>
+                                    </div>
+                                    <div class="p-mid">
+                                        <span class="p-val" id="co-value">0.45</span>
+                                        <span class="p-unit">mg/m&sup3;</span>
+                                    </div>
+                                    <div class="p-bar-wrapper">
+                                        <div class="p-bar-fill" id="co-bar" style="width: 11%"></div>
+                                    </div>
+                                    <div class="p-bottom">
+                                        <span class="p-who-cap">WHO 24h limit: 4 mg/m&sup3;</span>
+                                        <span class="p-who-pct" id="co-who-pct">11%</span>
+                                    </div>
+                                </div>
+
+                                <!-- SO2 Card -->
+                                <div class="pollutant-pill-card good" data-pollutant="so2">
+                                    <div class="p-top">
+                                        <span class="p-name">SO<sub>2</sub></span>
+                                        <span class="p-category" id="so2-status">Good</span>
+                                    </div>
+                                    <div class="p-mid">
+                                        <span class="p-val" id="so2-value">3.2</span>
+                                        <span class="p-unit">&micro;g/m&sup3;</span>
+                                    </div>
+                                    <div class="p-bar-wrapper">
+                                        <div class="p-bar-fill" id="so2-bar" style="width: 8%"></div>
+                                    </div>
+                                    <div class="p-bottom">
+                                        <span class="p-who-cap">WHO 24h limit: 40 &micro;g/m&sup3;</span>
+                                        <span class="p-who-pct" id="so2-who-pct">8%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Left Widget: Activities Advisor -->
+                        <div class="card card-activity glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Outdoors Activity Check</h2>
+                                <span class="sub-title">Calculated health suggestions for right now</span>
+                            </div>
+                            <div class="activity-suggestions-list" id="dashboard-activity-list">
+                                <!-- Dynamic activity items -->
+                            </div>
+                        </div>
+
+                        <!-- Right Widget: Real-time telemetry feed -->
+                        <div class="card card-feed glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Telemetry Sensor Logs</h2>
+                                <span class="sub-title">Stream of incoming micro-sensor readings</span>
+                            </div>
+                            <div class="console-box" id="telemetry-console">
+                                <div class="console-line system">[SYSTEM] AeroShield simulation running.</div>
+                                <div class="console-line system">[SYSTEM] Socket listener established...</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANEL: ANALYTICS & TRENDS -->
+                <section class="panel" id="panel-analytics">
+                    <div class="analytics-layout">
+                        <!-- Chart controls -->
+                        <div class="card chart-controls-card glass">
+                            <div class="chart-controls-grid">
+                                <div class="control-item">
+                                    <label for="chart-pollutant-select">Pollutant Target</label>
+                                    <select id="chart-pollutant-select" class="styled-select">
+                                        <option value="aqi" selected>Overall AQI Index</option>
+                                        <option value="pm2_5">PM2.5 (Fine Particulates)</option>
+                                        <option value="pm10">PM10 (Coarse Particulates)</option>
+                                        <option value="no2">Nitrogen Dioxide (NO2)</option>
+                                        <option value="o3">Ozone (O3)</option>
+                                        <option value="co">Carbon Monoxide (CO)</option>
+                                        <option value="so2">Sulfur Dioxide (SO2)</option>
+                                    </select>
+                                </div>
+
+                                <div class="control-item">
+                                    <label for="chart-timeframe-select">Historical Scope</label>
+                                    <select id="chart-timeframe-select" class="styled-select">
+                                        <option value="24h" selected>Last 24 Hours (Realtime)</option>
+                                        <option value="7d">Last 7 Days (Weekly)</option>
+                                        <option value="30d">Last 30 Days (Monthly)</option>
+                                    </select>
+                                </div>
+
+                                <div class="control-item">
+                                    <label for="chart-station-select">Sensor Location</label>
+                                    <select id="chart-station-select" class="styled-select">
+                                         <option value="all" selected>All Stations (Average)</option>
+                                         <option value="downtown">Chennai (Kathipara)</option>
+                                         <option value="industrial">Coimbatore (Gandhipuram)</option>
+                                         <option value="residential">Madurai (Mattuthavani)</option>
+                                         <option value="highway">Trichy (Chatram)</option>
+                                         <option value="suburbs">Salem (Five Roads)</option>
+                                    </select>
+                                </div>
+
+                                <div class="control-item action-column">
+                                    <button class="btn-primary" id="btn-export-data"><i class="fa-solid fa-file-export"></i> Export Report</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Main Chart Canvas -->
+                        <div class="card main-chart-card glass">
+                            <div class="card-header">
+                                <div>
+                                    <h2 class="card-title" id="chart-main-title">Air Quality Index Historical Profile</h2>
+                                    <span class="sub-title" id="chart-main-subtitle">Plotting sensor node averages</span>
+                                </div>
+                                <div class="chart-stats-summary" id="chart-stats-row">
+                                    <div class="c-stat-box"><span class="c-lbl">Average</span><span class="c-val" id="stat-avg">78</span></div>
+                                    <div class="c-stat-box"><span class="c-lbl">Peak Reading</span><span class="c-val text-warning" id="stat-peak">115</span></div>
+                                    <div class="c-stat-box"><span class="c-lbl">Clean Days</span><span class="c-val text-success" id="stat-clean">82%</span></div>
+                                </div>
+                            </div>
+                            <div class="chart-container-wrapper">
+                                <canvas id="historicalChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Secondary visual indicators (Heat grid breakdown) -->
+                        <div class="analytics-sub-grid">
+                            <div class="card glass">
+                                <div class="card-header">
+                                    <h2 class="card-title">Hourly Pollution Diurnal Cycle</h2>
+                                    <span class="sub-title">Average pollutant levels by hour of the day</span>
+                                </div>
+                                <div class="diurnal-cycle-container" id="diurnal-chart-container">
+                                    <!-- A visual heatgrid showing AQI density per hour 0-23 -->
+                                    <div class="diurnal-grid" id="diurnal-grid"></div>
+                                    <div class="diurnal-labels">
+                                        <span>12 AM</span>
+                                        <span>4 AM</span>
+                                        <span>8 AM</span>
+                                        <span>12 PM</span>
+                                        <span>4 PM</span>
+                                        <span>8 PM</span>
+                                        <span>11 PM</span>
+                                    </div>
+                                    <div class="diurnal-legend">
+                                        <div class="leg-item"><div class="leg-dot good"></div>Good</div>
+                                        <div class="leg-item"><div class="leg-dot moderate"></div>Mod</div>
+                                        <div class="leg-item"><div class="leg-dot unhealthy-sensitive"></div>Unhealthy+</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card glass">
+                                <div class="card-header">
+                                    <h2 class="card-title">Pollutants Critical Correlation</h2>
+                                    <span class="sub-title">Relative contribution to environmental stress index</span>
+                                </div>
+                                <div class="chart-mini-container-wrapper">
+                                    <canvas id="sharesChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANEL: AI PREDICTIVE FORECAST -->
+                <section class="panel" id="panel-predictor">
+                    <div class="predictor-layout">
+                        <!-- Left Panel: Meteorological Inputs / Simulators -->
+                        <div class="card predictor-controls glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Scenario Forecast Inputs</h2>
+                                <span class="sub-title">Simulate ambient parameters to compute predictions</span>
+                            </div>
+                            
+                            <div class="presets-row">
+                                <button class="btn-preset active" data-preset="sunday">Clear Sunday</button>
+                                <button class="btn-preset" data-preset="rushhour">Monday Rush Hour</button>
+                                <button class="btn-preset" data-preset="summer">Summer Smog</button>
+                                <button class="btn-preset" data-preset="rain">Rain Cleanse</button>
+                                <button class="btn-preset" data-preset="factory">Factory Surge</button>
+                            </div>
+
+                            <div class="sim-sliders-group">
+                                <!-- Slider: Temp -->
+                                <div class="slider-item">
+                                    <div class="slider-label-row">
+                                        <label for="sim-temp"><i class="fa-solid fa-temperature-three-quarters"></i> Temperature (&deg;C)</label>
+                                        <span class="slider-val" id="sim-temp-lbl">25&deg;C</span>
+                                    </div>
+                                    <input type="range" id="sim-temp" min="-10" max="45" value="25" class="styled-range">
+                                    <span class="slider-tip">Warm air traps photochemical ozone; cold air can cause temperature inversions holding smog.</span>
+                                </div>
+
+                                <!-- Slider: Humidity -->
+                                <div class="slider-item">
+                                    <div class="slider-label-row">
+                                        <label for="sim-humidity"><i class="fa-solid fa-droplet"></i> Relative Humidity (%)</label>
+                                        <span class="slider-val" id="sim-humidity-lbl">55%</span>
+                                    </div>
+                                    <input type="range" id="sim-humidity" min="10" max="100" value="55" class="styled-range">
+                                    <span class="slider-tip">High humidity promotes particulate aggregation and chemical transformations.</span>
+                                </div>
+
+                                <!-- Slider: Wind Speed -->
+                                <div class="slider-item">
+                                    <div class="slider-label-row">
+                                        <label for="sim-wind"><i class="fa-solid fa-wind"></i> Wind Dispersion Speed (km/h)</label>
+                                        <span class="slider-val" id="sim-wind-lbl">12 km/h</span>
+                                    </div>
+                                    <input type="range" id="sim-wind" min="0" max="50" value="12" class="styled-range">
+                                    <span class="slider-tip">Low wind speeds allow pollution to accumulate; high speeds disperse particulates.</span>
+                                </div>
+
+                                <!-- Slider: Traffic Density -->
+                                <div class="slider-item">
+                                    <div class="slider-label-row">
+                                        <label for="sim-traffic"><i class="fa-solid fa-car"></i> Traffic Level Index</label>
+                                        <span class="slider-val" id="sim-traffic-lbl">Normal</span>
+                                    </div>
+                                    <input type="range" id="sim-traffic" min="1" max="5" value="3" class="styled-range">
+                                    <span class="slider-tip">Primary source of NO2, CO, and PM2.5 emissions in urban sectors.</span>
+                                </div>
+
+                                <!-- Slider: Industrial Production -->
+                                <div class="slider-item">
+                                    <div class="slider-label-row">
+                                        <label for="sim-industrial"><i class="fa-solid fa-industry"></i> Industrial Activity Rate</label>
+                                        <span class="slider-val" id="sim-industrial-lbl">Normal</span>
+                                    </div>
+                                    <input type="range" id="sim-industrial" min="1" max="5" value="3" class="styled-range">
+                                    <span class="slider-tip">Influences SO2, PM10, and heavy industrial chemical emission releases.</span>
+                                </div>
+
+                                <!-- Toggle Button Grid: Rain / Season -->
+                                <div class="sim-switches-grid">
+                                    <div class="switch-item">
+                                        <span class="switch-lbl">Active Precipitation (Rain)</span>
+                                        <label class="switch-wrapper">
+                                            <input type="checkbox" id="sim-rain">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="switch-item">
+                                        <span class="switch-lbl">Winter Season (Inversion Risk)</span>
+                                        <label class="switch-wrapper">
+                                            <input type="checkbox" id="sim-winter">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Prediction Output Engine -->
+                        <div class="predictor-outputs">
+                            <div class="card pred-aqi-card glass">
+                                <div class="card-header">
+                                    <h2 class="card-title">AI Forecast Output</h2>
+                                    <span class="badge-ai-model"><i class="fa-solid fa-brain"></i> Dynamic Multi-factor Fit</span>
+                                </div>
+
+                                <div class="pred-display-row">
+                                    <div class="pred-aqi-sphere" id="pred-aqi-sphere">
+                                        <span class="pred-label">Predicted AQI</span>
+                                        <span class="pred-val" id="predicted-aqi">72</span>
+                                        <span class="pred-cat" id="predicted-category">Moderate</span>
+                                    </div>
+                                    <div class="pred-analysis-summary">
+                                        <h3>Meteorological Dispersion Index: <strong id="dispersion-index-lbl">Stable</strong></h3>
+                                        <p id="pred-explanation-paragraph">Given standard wind dispersion (12 km/h) and moderate temperature, emission particles will stay localized but within safe parameters. Primary factor is vehicle flow.</p>
+                                        <div class="pred-met-factors">
+                                            <div class="m-factor"><span class="m-f-dot green" id="f-wind"></span>Wind Scavenging</div>
+                                            <div class="m-factor"><span class="m-f-dot orange" id="f-traffic"></span>Traffic Load</div>
+                                            <div class="m-factor"><span class="m-f-dot green" id="f-precip"></span>Precipitation Wash</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pred-pollutants-forecast">
+                                    <h4>Predicted Concentration Breakdown</h4>
+                                    <div class="pred-bars-grid" id="predicted-pollutants-grid">
+                                        <!-- Dynamic bars show up here -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card pred-days-card glass">
+                                <div class="card-header">
+                                    <h2 class="card-title">5-Day Simulation Trend</h2>
+                                    <span class="sub-title">Weekly projected forecast based on weather forecast trends</span>
+                                </div>
+                                <div class="forecast-days-row" id="forecast-5day-container">
+                                    <!-- Dynamic 5 Day forecast cards -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANEL: INTERACTIVE STATIONS MAP -->
+                <section class="panel" id="panel-map-view">
+                    <div class="map-layout">
+                        <!-- Left pane: The Map itself -->
+                        <div class="card map-canvas-card glass">
+                            <div class="map-loading-indicator" id="map-loader">
+                                <i class="fa-solid fa-spinner fa-spin"></i> Loading Sensor Network...
+                            </div>
+                            <div id="map"></div>
+                        </div>
+
+                        <!-- Right pane: Sidebar info for stations -->
+                        <div class="card map-sidebar-card glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Station Grid Details</h2>
+                                <span class="sub-title">Select a marker on the map or list below</span>
+                            </div>
+                            <div class="stations-list-container" id="stations-list">
+                                <!-- Dynamically loaded list of stations -->
+                            </div>
+
+                            <div class="station-actions-panel" id="station-detail-panel">
+                                <div class="station-detail-placeholder" id="station-detail-empty">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <p>Select a monitoring station node to view specific details and inject anomalies.</p>
+                                </div>
+
+                                <div class="station-detail-view hidden" id="station-detail-active">
+                                    <div class="s-header">
+                                        <h3 id="detail-station-name">Downtown Core</h3>
+                                        <span class="aqi-badge-sm good" id="detail-station-badge">Good (38)</span>
+                                    </div>
+                                    <div class="detail-pollutants-grid">
+                                        <div class="det-item"><span class="det-lbl">PM2.5</span><span class="det-val" id="det-pm25">12 &micro;g/m&sup3;</span></div>
+                                        <div class="det-item"><span class="det-lbl">PM10</span><span class="det-val" id="det-pm10">34 &micro;g/m&sup3;</span></div>
+                                        <div class="det-item"><span class="det-lbl">NO2</span><span class="det-val" id="det-no2">15 &micro;g/m&sup3;</span></div>
+                                        <div class="det-item"><span class="det-lbl">CO</span><span class="det-val" id="det-co">0.3 mg/m&sup3;</span></div>
+                                    </div>
+                                    <div class="anomaly-injection-box">
+                                        <h4>Local Simulation Events</h4>
+                                        <p class="anomaly-desc">Inject simulated localized environmental events at this station to test alerts.</p>
+                                        <div class="anomaly-btn-row">
+                                            <button class="btn-anomaly" id="btn-anomaly-fire"><i class="fa-solid fa-fire-flame-curved"></i> Simulate Fire</button>
+                                            <button class="btn-anomaly" id="btn-anomaly-traffic"><i class="fa-solid fa-truck"></i> Jam Traffic</button>
+                                            <button class="btn-anomaly btn-anomaly-reset" id="btn-anomaly-reset"><i class="fa-solid fa-rotate-left"></i> Reset Node</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANEL: HEALTH ADVISORY -->
+                <section class="panel" id="panel-health">
+                    <div class="health-layout">
+                        <!-- Activity checklist widget -->
+                        <div class="card health-card-checklist glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Personal Protection Checklist</h2>
+                                <span class="sub-title" id="health-advisor-aqi-context">Current City AQI: 84 (Moderate)</span>
+                            </div>
+                            <div class="health-checker-section">
+                                <div class="user-cohorts-row">
+                                    <button class="btn-cohort active" data-cohort="general">General Public</button>
+                                    <button class="btn-cohort" data-cohort="sensitive">Sensitive / Asthmatic</button>
+                                    <button class="btn-cohort" data-cohort="elderly">Children & Elderly</button>
+                                    <button class="btn-cohort" data-cohort="outdoors">Outdoor Workers</button>
+                                </div>
+                                <div class="health-guidelines-box" id="health-guidelines-list">
+                                    <!-- Dynamic check lists based on selected cohort and AQI -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Educational Dictionary of pollutants -->
+                        <div class="card health-card-glossary glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Environmental Pollutants Guide</h2>
+                                <span class="sub-title">Learn about chemical compound sources and threats</span>
+                            </div>
+                            <div class="glossary-accordion" id="glossary-accordion">
+                                
+                                <div class="accordion-item">
+                                    <button class="accordion-header">
+                                        <span>PM2.5 — Fine Particulate Matter</span>
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                    <div class="accordion-content">
+                                        <p><strong>Sources:</strong> Vehicle exhausts, power plants, forest fires, agricultural burning, and industrial processes.</p>
+                                        <p><strong>Health Hazards:</strong> Microscopic particles less than 2.5 microns can bypass lung filtration, entering the bloodstream. Causes asthma, heart attacks, chronic bronchitis, and respiratory stress.</p>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <button class="accordion-header">
+                                        <span>PM10 — Coarse Particulate Matter</span>
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                    <div class="accordion-content">
+                                        <p><strong>Sources:</strong> Construction site dust, road dust, agricultural tilling, landfill operations, and windblown soil.</p>
+                                        <p><strong>Health Hazards:</strong> Causes nose and throat irritation. Highly harmful for asthma sufferers, inducing coughing, wheezing, and inflammatory flare-ups.</p>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <button class="accordion-header">
+                                        <span>NO2 — Nitrogen Dioxide</span>
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                    <div class="accordion-content">
+                                        <p><strong>Sources:</strong> Fuel combustion in vehicles (especially diesel), thermal electricity generation, and heavy manufacturing.</p>
+                                        <p><strong>Health Hazards:</strong> Irritates airways in the human respiratory system. Long term exposure decreases lung capacity, increases susceptibility to respiratory infections.</p>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <button class="accordion-header">
+                                        <span>O3 — Ground-Level Ozone</span>
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                    <div class="accordion-content">
+                                        <p><strong>Sources:</strong> Created by chemical reactions between VOCs (volatile organic compounds) and NOx under strong sunlight.</p>
+                                        <p><strong>Health Hazards:</strong> Powerful oxidizer that "sunburns" lung tissues. Causes severe shortness of breath, chest pain, and long-term lung scarring.</p>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <button class="accordion-header">
+                                        <span>CO — Carbon Monoxide</span>
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                    <div class="accordion-content">
+                                        <p><strong>Sources:</strong> Incomplete burning of carbon-based fuels (engines, heating equipment, steel mills).</p>
+                                        <p><strong>Health Hazards:</strong> Binds to hemoglobin in red blood cells, reducing oxygen delivery to vital organs. Causes headaches, fatigue, dizziness, and confusion.</p>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <button class="accordion-header">
+                                        <span>SO2 — Sulfur Dioxide</span>
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                    <div class="accordion-content">
+                                        <p><strong>Sources:</strong> Burning of sulfur-rich coal/oil in power grids, smelting ores, and volcano releases.</p>
+                                        <p><strong>Health Hazards:</strong> Forms acid aerosol components in air. Constricts airways, leading to wheezing and severe asthmatic emergencies.</p>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANEL: CONTROL PANEL / SETTINGS -->
+                <section class="panel" id="panel-settings">
+                    <div class="settings-layout">
+                        <div class="card glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Telemetry Simulator Controls</h2>
+                                <span class="sub-title">Configure data ingestion speed and behavior</span>
+                            </div>
+                            <div class="settings-form">
+                                <div class="settings-group">
+                                    <h3>Simulation Status & Control</h3>
+                                    <div class="sim-speed-options">
+                                        <button class="btn-speed-opt" data-speed="paused">
+                                            <i class="fa-solid fa-pause"></i> Pause Feed
+                                        </button>
+                                        <button class="btn-speed-opt active" data-speed="realtime">
+                                            <i class="fa-solid fa-play"></i> Real-time (1x)
+                                        </button>
+                                        <button class="btn-speed-opt" data-speed="demo">
+                                            <i class="fa-solid fa-bolt"></i> Demo Mode (10x)
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="settings-group">
+                                    <h3>AQI Alerts Configuration</h3>
+                                    <div class="input-inline-group">
+                                        <div class="input-field">
+                                            <label for="setting-alert-threshold">Trigger Alert when overall AQI crosses:</label>
+                                            <input type="number" id="setting-alert-threshold" class="styled-number-input" min="20" max="400" value="150">
+                                        </div>
+                                    </div>
+                                    <div class="checkbox-setting-row">
+                                        <label class="checkbox-container">
+                                            <input type="checkbox" id="setting-browser-notifications" checked>
+                                            <span class="checkmark"></span>
+                                            Simulate desktop/audio warning chime
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="settings-group">
+                                    <h3>Simulated Databases & Nodes</h3>
+                                    <div class="button-action-row">
+                                        <button class="btn-danger" id="btn-reset-simulation">
+                                            <i class="fa-solid fa-trash-can"></i> Reset Simulation Database
+                                        </button>
+                                        <button class="btn-secondary" id="btn-seed-anomaly">
+                                            <i class="fa-solid fa-cloud-bolt"></i> Seed Random Dust Storm Event
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card glass">
+                            <div class="card-header">
+                                <h2 class="card-title">Application Status Details</h2>
+                                <span class="sub-title">System specifications & metrics</span>
+                            </div>
+                            <div class="app-info-grid">
+                                <div class="info-item"><span class="i-lbl">App Version</span><span class="i-val">1.2.0-stable</span></div>
+                                <div class="info-item"><span class="i-lbl">Telemetry Protocol</span><span class="i-val">HTTPS Mock WebSocket</span></div>
+                                <div class="info-item"><span class="i-lbl">AI Core Engine</span><span class="i-val">Client Heuristics ML Model v2.4</span></div>
+                                <div class="info-item"><span class="i-lbl">Sensors Linked</span><span class="i-val">5 Active Remote Nodes</span></div>
+                                <div class="info-item"><span class="i-lbl">Database Size</span><span class="i-val">Local Storage (~2.4 MB)</span></div>
+                                <div class="info-item"><span class="i-lbl">Last Heartbeat</span><span class="i-val text-success" id="settings-heartbeat">Online</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Leaflet JS Map dependency -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- ChartJS library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Application Logic Script -->
+    <script src="app.js"></script>
+</body>
+</html>
