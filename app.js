@@ -17,7 +17,9 @@ const STATE = {
         { id: 2, type: 'warning', title: 'PM10 Alert', desc: 'Slight PM10 surge detected in industrial zone.', time: '10m ago', unread: true }
     ],
     browserNotifications: true,
-    lastHeartbeat: new Date()
+    lastHeartbeat: new Date(),
+    isLoggedIn: false,
+    username: null
 };
 
 // Base coordinates for simulated state (Tamil Nadu, India)
@@ -1528,6 +1530,9 @@ function updateHealthUI() {
         contextText.style.color = cat.color;
     }
 
+    // Call dynamic walking features
+    updateWalkingFeature();
+
     const guidelinesContainer = document.getElementById('health-guidelines-list');
     if (!guidelinesContainer) return;
 
@@ -1551,6 +1556,158 @@ function updateHealthUI() {
         `;
         guidelinesContainer.appendChild(card);
     });
+}
+
+// ==========================================
+// 10.a Pedestrian walking signal & calculator logic
+// ==========================================
+function getActiveAqiAndPm25() {
+    let pm25 = 0;
+    let aqi = 0;
+    
+    if (STATE.selectedStation === 'all') {
+        let count = Object.keys(STATIONS).length;
+        Object.keys(STATIONS).forEach(id => {
+            pm25 += STATIONS[id].basePollutants.pm2_5;
+            aqi += STATIONS[id].aqi;
+        });
+        pm25 = pm25 / count;
+        aqi = aqi / count;
+    } else {
+        const st = STATIONS[STATE.selectedStation];
+        if (st) {
+            pm25 = st.basePollutants.pm2_5;
+            aqi = st.aqi;
+        }
+    }
+    return { aqi: Math.round(aqi), pm25: Math.round(pm25 * 10) / 10 };
+}
+
+function updateWalkingFeature() {
+    const data = getActiveAqiAndPm25();
+    const aqi = data.aqi;
+
+    const redLight = document.getElementById('walk-signal-red');
+    const yellowLight = document.getElementById('walk-signal-yellow');
+    const greenLight = document.getElementById('walk-signal-green');
+    const badge = document.getElementById('walk-status-badge');
+
+    if (!redLight || !yellowLight || !greenLight || !badge) return;
+
+    // Reset active classes
+    redLight.classList.remove('active');
+    yellowLight.classList.remove('active');
+    greenLight.classList.remove('active');
+    
+    badge.className = 'signal-status-badge';
+
+    if (aqi <= 100) {
+        greenLight.classList.add('active');
+        badge.classList.add('green');
+        badge.innerText = 'WALK SIGNAL IS GREEN (Safe)';
+    } else if (aqi <= 150) {
+        yellowLight.classList.add('active');
+        badge.classList.add('yellow');
+        badge.innerText = 'WALK SIGNAL IS YELLOW (Caution)';
+    } else {
+        redLight.classList.add('active');
+        badge.classList.add('red');
+        badge.innerText = "WALK SIGNAL IS RED (Don't Walk)";
+    }
+
+    updateWalkingCalculator();
+}
+
+function updateWalkingCalculator() {
+    const durationSlider = document.getElementById('walk-duration');
+    const speedSelect = document.getElementById('walk-speed');
+    const safetyScoreEl = document.getElementById('calc-safety-score');
+    const pm25InhaledEl = document.getElementById('calc-pm25-inhaled');
+    const recommendationEl = document.getElementById('calc-recommendation');
+
+    if (!durationSlider || !speedSelect || !safetyScoreEl || !pm25InhaledEl || !recommendationEl) return;
+
+    const duration = parseInt(durationSlider.value);
+    const speedType = speedSelect.value;
+    const data = getActiveAqiAndPm25();
+    const pm25 = data.pm25;
+    const aqi = data.aqi;
+
+    // Inhalation rate in Liters/min
+    let rate = 20; // brisk walk
+    if (speedType === 'leisure') rate = 12;
+    else if (speedType === 'jog') rate = 45;
+
+    // Volume of air inhaled in m^3
+    const volume = (duration * rate) / 1000;
+    // Est PM2.5 inhaled in micrograms
+    const inhaledPm25 = Math.round(pm25 * volume * 100) / 100;
+
+    // Safety Score (0 - 100%)
+    let safetyScore = 100;
+    
+    // Deduct for high AQI
+    if (aqi > 50) {
+        safetyScore -= (aqi - 50) * 0.45;
+    }
+    // Deduct for duration + PM2.5 exposure
+    safetyScore -= inhaledPm25 * 1.8;
+
+    // Speed penalty under high pollution
+    if (aqi > 100) {
+        if (speedType === 'jog') safetyScore -= 12;
+        else if (speedType === 'brisk') safetyScore -= 6;
+    }
+
+    safetyScore = Math.max(0, Math.min(100, Math.round(safetyScore)));
+
+    // Update calculator values in the UI
+    pm25InhaledEl.innerText = `${inhaledPm25} µg`;
+    
+    let scoreColor = 'var(--aqi-good)';
+    let scoreText = 'Very Safe';
+    let recText = 'Excellent conditions for walking. Enjoy your route!';
+
+    if (safetyScore >= 85) {
+        scoreColor = 'var(--aqi-good)';
+        scoreText = `${safetyScore}% (Very Safe)`;
+        recText = 'Enjoy your walk! Ideal atmospheric conditions.';
+    } else if (safetyScore >= 70) {
+        scoreColor = 'var(--aqi-moderate)';
+        scoreText = `${safetyScore}% (Safe)`;
+        recText = 'Safe to walk, but sensitive groups should limit duration to under 45 minutes.';
+    } else if (safetyScore >= 45) {
+        scoreColor = 'var(--aqi-sensitive)';
+        scoreText = `${safetyScore}% (Caution)`;
+        recText = 'Caution: Elevated pollution. Consider reducing walk duration or wearing a mask.';
+    } else {
+        scoreColor = 'var(--aqi-unhealthy)';
+        scoreText = `${safetyScore}% (Hazardous)`;
+        recText = 'Unsafe conditions. Switch to indoor treadmill or postpone the walk.';
+    }
+
+    safetyScoreEl.innerText = scoreText;
+    safetyScoreEl.style.color = scoreColor;
+    recommendationEl.innerText = recText;
+}
+
+function setupWalkingFeatureControls() {
+    const durationSlider = document.getElementById('walk-duration');
+    const durationLabel = document.getElementById('walk-duration-lbl');
+    const speedSelect = document.getElementById('walk-speed');
+
+    if (durationSlider) {
+        durationSlider.addEventListener('input', () => {
+            if (durationLabel) durationLabel.innerText = `${durationSlider.value} mins`;
+            updateWalkingCalculator();
+        });
+    }
+
+    if (speedSelect) {
+        speedSelect.addEventListener('change', () => {
+            updateWalkingCalculator();
+        });
+    }
 }
 
 // ==========================================
@@ -1896,6 +2053,84 @@ function updateClock() {
 // ==========================================
 let simulationIntervalId = null;
 
+// ==========================================
+// 14. Secure Login & Session Controls
+// ==========================================
+function setupLoginControls() {
+    const btnLogin = document.getElementById('btn-login');
+    const modal = document.getElementById('login-modal');
+    const btnClose = document.getElementById('close-login-modal');
+    const form = document.getElementById('login-form');
+    
+    if (!btnLogin || !modal || !btnClose || !form) return;
+    
+    btnLogin.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (STATE.isLoggedIn) {
+            // Logout logic
+            STATE.isLoggedIn = false;
+            STATE.username = null;
+            
+            // Revert header link style & text
+            btnLogin.innerText = 'Login';
+            btnLogin.style.color = 'var(--text-primary)';
+            btnLogin.setAttribute('title', 'Login to AeroShield');
+            
+            // Revert sidebar status
+            const sidebarUser = document.querySelector('.status-user');
+            const sidebarStatusText = document.querySelector('.status-text');
+            if (sidebarUser) sidebarUser.innerText = "Mugilan's Team";
+            if (sidebarStatusText) sidebarStatusText.innerText = 'Developed & Calibrated';
+            
+            createToast('Logged Out', 'You have been successfully logged out.', 'success');
+        } else {
+            // Open login modal
+            modal.style.display = 'flex';
+        }
+    });
+    
+    btnClose.addEventListener('click', () => {
+        modal.style.display = 'none';
+    });
+    
+    // Close modal if user clicks outside of it
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.style.display = 'none';
+        }
+    });
+    
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const username = document.getElementById('login-username').value.trim();
+        
+        // Log in the user
+        STATE.isLoggedIn = true;
+        STATE.username = username;
+        
+        // Update header link style & text to Logout
+        btnLogin.innerText = 'Logout';
+        btnLogin.style.color = '#ef4444'; // Red logout text
+        btnLogin.setAttribute('title', 'Logout from session');
+        
+        // Update sidebar status
+        const sidebarUser = document.querySelector('.status-user');
+        const sidebarStatusText = document.querySelector('.status-text');
+        if (sidebarUser) sidebarUser.innerText = username;
+        if (sidebarStatusText) sidebarStatusText.innerText = 'Admin Session Active';
+        
+        // Hide modal
+        modal.style.display = 'none';
+        
+        // Reset form inputs
+        form.reset();
+        
+        // Trigger Toast
+        createToast('Access Granted', `Welcome back, Admin ${username}!`, 'success');
+    });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
     // 1. Initial Seeding of data history
     seedHistory();
@@ -1905,6 +2140,8 @@ window.addEventListener('DOMContentLoaded', () => {
     setupPredictorControls();
     setupAnalyticsControls();
     setupSettingsControls();
+    setupLoginControls();
+    setupWalkingFeatureControls();
 
     // 3. Initialize visual plugins
     initializeCharts();
